@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FOCUS — Productivity App</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0c0c0c;--bg2:#141414;--bg3:#1c1c1c;
+  --border:#2a2a2a;--border2:#3a3a3a;
+  --text:#f0f0f0;--text-muted:#666;--text-dim:#333;
+  --accent:#e8ff47;--accent2:#ff4757;--accent3:#47c6ff;
+  --font:'Space Grotesk',sans-serif;--mono:'Space Mono',monospace;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;overflow:hidden;}
+body{font-family:var(--font);background:var(--bg);color:var(--text);}
+
+/* BACKDROP */
+.backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:200;opacity:0;pointer-events:none;transition:opacity 0.3s;}
+.backdrop.show{opacity:1;pointer-events:all;}
+
+/* SIDEBAR */
+.sidebar{
+  position:fixed;top:0;left:0;height:100%;width:230px;
+  background:var(--bg2);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;z-index:300;
+  transform:translateX(-230px);
+  transition:transform 0.32s cubic-bezier(0.4,0,0.2,1);
+  overflow-y:auto;
+}
+.sidebar.open{transform:translateX(0);}
+.sb-logo{padding:18px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;flex-shrink:0;}
+.sb-mark{width:26px;height:26px;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#000;flex-shrink:0;}
+.sb-name{font-size:0.8rem;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;}
+.sb-close{margin-left:auto;background:none;border:none;color:var(--text-muted);font-size:1rem;cursor:pointer;padding:2px 5px;line-height:1;transition:color 0.2s;}
+.sb-close:hover{color:var(--text);}
+.sb-sec{padding:14px 0 4px;}
+.sb-lbl{padding:0 16px;font-family:var(--mono);font-size:0.54rem;letter-spacing:0.25em;text-transform:uppercase;color:var(--text-dim);margin-bottom:2px;}
+.sb-item{display:flex;align-items:center;gap:9px;padding:8px 16px;font-size:0.8rem;color:var(--text-muted);cursor:pointer;transition:all 0.15s;border-left:2px solid transparent;user-select:none;}
+.sb-item:hover{color:var(--text);background:var(--bg3);}
+.sb-item.active{color:var(--accent);border-left-color:var(--accent);background:rgba(232,255,71,0.05);}
+.sb-icon{font-size:0.75rem;opacity:0.5;flex-shrink:0;width:14px;text-align:center;}
+.sb-item.active .sb-icon{opacity:1;}
+.sb-bottom{margin-top:auto;padding:14px 16px;border-top:1px solid var(--border);}
+.sb-user{display:flex;align-items:center;gap:9px;}
+.sb-avatar{width:27px;height:27px;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#000;flex-shrink:0;}
+.sb-uname{font-size:0.76rem;font-weight:500;}
+.sb-urole{font-size:0.62rem;color:var(--text-muted);font-family:var(--mono);}
+
+/* MAIN */
+.main{height:100%;display:flex;flex-direction:column;overflow:hidden;}
+
+/* TOPBAR */
+.topbar{height:52px;border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 16px;gap:10px;flex-shrink:0;}
+.menu-btn{background:none;border:1px solid var(--border);color:var(--text-muted);width:30px;height:30px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:0.95rem;transition:all 0.15s;flex-shrink:0;}
+.menu-btn:hover{border-color:var(--border2);color:var(--text);}
+.tb-title{font-size:0.86rem;font-weight:600;letter-spacing:0.04em;}
+.tb-sp{flex:1;}
+.tb-timer{font-family:var(--mono);font-size:0.95rem;font-weight:700;color:var(--accent);letter-spacing:0.08em;}
+.tb-btn{padding:5px 13px;font-family:var(--font);font-size:0.68rem;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;border:none;cursor:pointer;transition:all 0.15s;flex-shrink:0;}
+.tb-start{background:var(--accent);color:#000;}
+.tb-start:hover{background:#d4eb30;}
+.tb-pause{background:var(--accent2);color:#fff;}
+
+/* CONTENT */
+.content{flex:1;overflow-y:auto;padding:16px;display:grid;grid-template-columns:1fr 300px;gap:14px;align-content:start;}
+.content::-webkit-scrollbar{width:4px;}
+.content::-webkit-scrollbar-thumb{background:var(--border2);}
+
+/* STATS */
+.stats-row{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--border);border:1px solid var(--border);}
+.sc{background:var(--bg2);padding:14px 16px;}
+.sc-lbl{font-family:var(--mono);font-size:0.56rem;letter-spacing:0.16em;text-transform:uppercase;color:var(--text-muted);margin-bottom:5px;}
+.sc-val{font-size:1.6rem;font-weight:700;line-height:1;margin-bottom:2px;}
+.sc-sub{font-size:0.68rem;color:var(--text-muted);}
+.sc-bar{height:2px;background:var(--border);margin-top:8px;}
+.sc-bar-fill{height:100%;transition:width 0.8s ease;}
+
+/* PANEL */
+.panel{background:var(--bg2);border:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
+.ph{padding:11px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
+.ph-title{font-size:0.76rem;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;}
+.ph-act{font-family:var(--mono);font-size:0.6rem;color:var(--accent);cursor:pointer;}
+.ph-act:hover{text-decoration:underline;}
+
+/* TABS */
+.tabs{display:flex;gap:1px;background:var(--border);flex-shrink:0;}
+.tab{flex:1;padding:8px 4px;text-align:center;font-family:var(--mono);font-size:0.56rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-muted);cursor:pointer;background:var(--bg2);transition:all 0.15s;border:none;}
+.tab.active{color:var(--accent);background:rgba(232,255,71,0.05);}
+
+/* ADD ROW */
+.add-row{padding:9px 12px;border-bottom:1px solid var(--border);display:flex;gap:5px;flex-shrink:0;}
+.t-inp{flex:1;background:var(--bg3);border:1px solid var(--border);padding:6px 9px;color:var(--text);font-family:var(--font);font-size:0.78rem;outline:none;min-width:0;transition:border-color 0.2s;}
+.t-inp:focus{border-color:var(--accent);}
+.t-inp::placeholder{color:var(--text-dim);}
+.pri-sel{background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:6px 7px;font-family:var(--font);font-size:0.73rem;outline:none;cursor:pointer;flex-shrink:0;}
+.add-btn{padding:6px 11px;background:var(--accent);color:#000;font-weight:700;font-size:0.73rem;border:none;cursor:pointer;flex-shrink:0;}
+.add-btn:hover{background:#d4eb30;}
+
+/* TASK LIST */
+.tlist{flex:1;overflow-y:auto;min-height:0;}
+.tlist::-webkit-scrollbar{width:3px;}
+.tlist::-webkit-scrollbar-thumb{background:var(--border2);}
+.ti{display:flex;align-items:center;gap:9px;padding:8px 12px;border-bottom:1px solid var(--border);cursor:pointer;transition:background 0.15s;}
+.ti:hover{background:var(--bg3);}
+.ti-chk{width:14px;height:14px;border:1.5px solid var(--border2);flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:all 0.15s;}
+.ti.done .ti-chk{background:var(--accent);border-color:var(--accent);}
+.ti-mark{display:none;font-size:8px;color:#000;font-weight:700;}
+.ti.done .ti-mark{display:block;}
+.ti-txt{font-size:0.78rem;flex:1;}
+.ti.done .ti-txt{color:var(--text-muted);text-decoration:line-through;}
+.ti-dot{width:5px;height:5px;border-radius:50%;flex-shrink:0;}
+.ph-del{font-size:0.62rem;color:var(--text-dim);cursor:pointer;padding:2px 4px;opacity:0;transition:opacity 0.15s;}
+.ti:hover .ph-del{opacity:1;}
+.ph-del:hover{color:var(--accent2);}
+.empty{padding:18px 12px;font-family:var(--mono);font-size:0.68rem;color:var(--text-dim);text-align:center;}
+
+/* TIMER */
+.tcol{display:flex;flex-direction:column;gap:14px;}
+.tpanel{background:var(--bg2);border:1px solid var(--border);}
+.tbody{padding:18px 16px;display:flex;flex-direction:column;align-items:center;border-bottom:1px solid var(--border);}
+
+.set-row{display:flex;align-items:center;gap:7px;margin-bottom:14px;width:100%;}
+.set-lbl{font-family:var(--mono);font-size:0.58rem;letter-spacing:0.14em;text-transform:uppercase;color:var(--text-muted);}
+.min-inp{width:50px;background:var(--bg3);border:1px solid var(--border);padding:4px 7px;color:var(--accent);font-family:var(--mono);font-size:0.84rem;font-weight:700;text-align:center;outline:none;transition:border-color 0.2s;}
+.min-inp:focus{border-color:var(--accent);}
+.set-btn{padding:4px 10px;background:var(--bg3);border:1px solid var(--border2);color:var(--text-muted);font-size:0.66rem;cursor:pointer;transition:all 0.15s;font-family:var(--font);}
+.set-btn:hover{border-color:var(--accent);color:var(--accent);}
+
+.tring{position:relative;width:130px;height:130px;margin-bottom:14px;}
+.tsvg{transform:rotate(-90deg);}
+.ttrack{fill:none;stroke:var(--border);stroke-width:5;}
+.tprog{fill:none;stroke:var(--accent);stroke-width:5;stroke-linecap:square;transition:stroke-dashoffset 1s linear,stroke 0.3s;}
+.tnum{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.ttime{font-family:var(--mono);font-size:1.65rem;font-weight:700;letter-spacing:0.04em;line-height:1;}
+.tlbl{font-family:var(--mono);font-size:0.52rem;letter-spacing:0.2em;text-transform:uppercase;color:var(--text-muted);margin-top:3px;}
+
+.mrow{display:flex;gap:1px;background:var(--border);width:100%;margin-bottom:14px;}
+.mbtn{flex:1;padding:6px 3px;background:var(--bg3);font-family:var(--mono);font-size:0.56rem;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-muted);text-align:center;cursor:pointer;transition:all 0.15s;border:none;}
+.mbtn.active{background:var(--accent);color:#000;font-weight:700;}
+
+.tctrl{display:flex;gap:7px;}
+.t-main{padding:8px 18px;background:var(--accent);color:#000;font-family:var(--font);font-size:0.7rem;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;border:none;cursor:pointer;transition:all 0.15s;}
+.t-main:hover{background:#d4eb30;}
+.t-main.paused{background:var(--accent2);color:#fff;}
+.t-sec{padding:8px 14px;background:transparent;border:1px solid var(--border2);color:var(--text-muted);font-family:var(--font);font-size:0.7rem;cursor:pointer;transition:all 0.15s;}
+.t-sec:hover{color:var(--text);}
+
+.pdrow{padding:10px 16px;display:flex;align-items:center;gap:5px;}
+.pdlbl{font-family:var(--mono);font-size:0.56rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--text-muted);margin-right:2px;}
+.pd{width:8px;height:8px;border:1.5px solid var(--border2);transition:all 0.3s;flex-shrink:0;}
+.pd.on{background:var(--accent);border-color:var(--accent);}
+
+/* NOTES */
+.notes-ta{width:100%;background:transparent;border:none;resize:none;color:var(--text);font-family:var(--mono);font-size:0.74rem;line-height:1.7;padding:10px 12px;outline:none;min-height:90px;}
+.notes-ta::placeholder{color:var(--text-dim);}
+.notes-ft{padding:5px 12px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;}
+.notes-ct{font-family:var(--mono);font-size:0.56rem;color:var(--text-dim);}
+
+@media(max-width:640px){
+  .content{grid-template-columns:1fr;}
+  .stats-row{grid-template-columns:repeat(2,1fr);}
+}
+</style>
+</head>
+<body>
+
+<div class="backdrop" id="backdrop" onclick="closeSB()"></div>
+
+<aside class="sidebar" id="sidebar">
+  <div class="sb-logo">
+    <div class="sb-mark">F</div>
+    <div class="sb-name">Focus</div>
+    <button class="sb-close" onclick="closeSB()">✕</button>
+  </div>
+  <div class="sb-sec">
+    <div class="sb-lbl">Workspace</div>
+    <div class="sb-item active"><span class="sb-icon">⊞</span>Dashboard</div>
+    <div class="sb-item"><span class="sb-icon">≡</span>All Tasks</div>
+    <div class="sb-item"><span class="sb-icon">◷</span>Timer</div>
+  </div>
+  <div class="sb-sec">
+    <div class="sb-lbl">Projects</div>
+    <div class="sb-item"><span class="sb-icon">◻</span>Portfolio Site</div>
+  </div>
+  <div class="sb-bottom">
+    <div class="sb-user">
+      <div class="sb-avatar">S</div>
+      <div>
+        <div class="sb-uname">Simanta</div>
+        <div class="sb-urole">@stargazer_xoo</div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<div class="main">
+  <div class="topbar">
+    <button class="menu-btn" onclick="openSB()" title="Menu">☰</button>
+    <div class="tb-title">Dashboard</div>
+    <div class="tb-sp"></div>
+    <div class="tb-timer" id="topTimer">25:00</div>
+    <button class="tb-btn tb-start" id="topBtn" onclick="toggleTimer()">Start</button>
+  </div>
+
+  <div class="content">
+
+    <!-- STATS -->
+    <div class="stats-row">
+      <div class="sc">
+        <div class="sc-lbl">Done Today</div>
+        <div class="sc-val" style="color:var(--accent)" id="sDone">0</div>
+        <div class="sc-sub">of <span id="sTotal">0</span> tasks</div>
+        <div class="sc-bar"><div class="sc-bar-fill" id="sBar" style="width:0%;background:var(--accent)"></div></div>
+      </div>
+      <div class="sc">
+        <div class="sc-lbl">Sessions</div>
+        <div class="sc-val" id="sSess">0</div>
+        <div class="sc-sub">completed</div>
+        <div class="sc-bar"><div class="sc-bar-fill" id="sessBar" style="width:0%;background:var(--accent3)"></div></div>
+      </div>
+      <div class="sc">
+        <div class="sc-lbl">Focus Time</div>
+        <div class="sc-val" id="sTime">0m</div>
+        <div class="sc-sub">today</div>
+        <div class="sc-bar"><div class="sc-bar-fill" id="timeBar" style="width:0%;background:var(--accent2)"></div></div>
+      </div>
+      <div class="sc">
+        <div class="sc-lbl">Streak</div>
+        <div class="sc-val">1</div>
+        <div class="sc-sub">day 🔥</div>
+        <div class="sc-bar"><div class="sc-bar-fill" style="width:14%;background:#ffaa00"></div></div>
+      </div>
+    </div>
+
+    <!-- TASKS -->
+    <div class="panel" style="min-height:400px;">
+      <div class="tabs">
+        <button class="tab active" onclick="setTab(this,'all')">All</button>
+        <button class="tab" onclick="setTab(this,'active')">Active</button>
+        <button class="tab" onclick="setTab(this,'done')">Done</button>
+      </div>
+      <div class="ph">
+        <div class="ph-title">Tasks</div>
+        <div class="ph-act" onclick="clearDone()">Clear Done</div>
+      </div>
+      <div class="add-row">
+        <input class="t-inp" id="tInp" placeholder="Add a task…" maxlength="120">
+        <select class="pri-sel" id="priSel">
+          <option value="high">High</option>
+          <option value="med" selected>Med</option>
+          <option value="low">Low</option>
+        </select>
+        <button class="add-btn" onclick="addTask()">+ Add</button>
+      </div>
+      <div class="tlist" id="tList"></div>
+    </div>
+
+    <!-- RIGHT COLUMN -->
+    <div class="tcol">
+
+      <!-- TIMER -->
+      <div class="tpanel">
+        <div class="tbody">
+          <div class="set-row">
+            <span class="set-lbl">Custom</span>
+            <input class="min-inp" id="cMin" type="number" min="1" max="120" value="25">
+            <span class="set-lbl">min</span>
+            <button class="set-btn" onclick="applyCustom()">Set</button>
+          </div>
+
+          <div class="tring">
+            <svg class="tsvg" width="130" height="130" viewBox="0 0 130 130">
+              <circle class="ttrack" cx="65" cy="65" r="55"/>
+              <circle class="tprog" id="tCircle" cx="65" cy="65" r="55"
+                stroke-dasharray="345.58" stroke-dashoffset="0"/>
+            </svg>
+            <div class="tnum">
+              <div class="ttime" id="tDisp">25:00</div>
+              <div class="tlbl" id="tLbl">Focus</div>
+            </div>
+          </div>
+
+          <div class="mrow">
+            <button class="mbtn active" onclick="setMode(this,25,'Focus')">Focus</button>
+            <button class="mbtn" onclick="setMode(this,5,'Short Break')">Short</button>
+            <button class="mbtn" onclick="setMode(this,15,'Long Break')">Long</button>
+          </div>
+
+          <div class="tctrl">
+            <button class="t-main" id="tBtn" onclick="toggleTimer()">Start</button>
+            <button class="t-sec" onclick="resetTimer()">Reset</button>
+          </div>
+        </div>
+        <div class="pdrow">
+          <span class="pdlbl">Pomodoros</span>
+          <div class="pd" id="pd0"></div>
+          <div class="pd" id="pd1"></div>
+          <div class="pd" id="pd2"></div>
+          <div class="pd" id="pd3"></div>
+        </div>
+      </div>
+
+      <!-- NOTES -->
+      <div class="panel">
+        <div class="ph"><div class="ph-title">Quick Notes</div></div>
+        <textarea class="notes-ta" id="notesTA" placeholder="Jot something down…" maxlength="500"></textarea>
+        <div class="notes-ft"><span class="notes-ct" id="notesCt">0 / 500</span></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+/* SIDEBAR */
+function openSB(){
+  document.getElementById('sidebar').classList.add('open');
+  document.getElementById('backdrop').classList.add('show');
+}
+function closeSB(){
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('backdrop').classList.remove('show');
+}
+
+/* TASKS */
+let tasks=[], curTab='all';
+
+function addTask(){
+  const inp=document.getElementById('tInp');
+  const txt=inp.value.trim();
+  if(!txt)return;
+  tasks.unshift({id:Date.now(),text:txt,done:false,pri:document.getElementById('priSel').value});
+  inp.value='';
+  renderTasks(); updateStats();
+}
+document.getElementById('tInp').addEventListener('keydown',e=>{if(e.key==='Enter')addTask();});
+
+function toggleTask(id){
+  const t=tasks.find(t=>t.id===id);
+  if(t){t.done=!t.done;renderTasks();updateStats();}
+}
+function delTask(id){tasks=tasks.filter(t=>t.id!==id);renderTasks();updateStats();}
+function clearDone(){tasks=tasks.filter(t=>!t.done);renderTasks();updateStats();}
+
+function setTab(el,tab){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');curTab=tab;renderTasks();
+}
+
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+const priColor={high:'var(--accent2)',med:'#ffaa00',low:'var(--accent3)'};
+
+function renderTasks(){
+  const el=document.getElementById('tList');
+  let list=tasks;
+  if(curTab==='active')list=tasks.filter(t=>!t.done);
+  if(curTab==='done')list=tasks.filter(t=>t.done);
+  if(!list.length){
+    el.innerHTML=`<div class="empty">${curTab==='done'?'No completed tasks yet.':'Add a task above.'}</div>`;
+    return;
+  }
+  el.innerHTML=list.map(t=>`
+    <div class="ti${t.done?' done':''}" onclick="toggleTask(${t.id})">
+      <div class="ti-chk"><span class="ti-mark">✓</span></div>
+      <div class="ti-txt">${esc(t.text)}</div>
+      <div class="ti-dot" style="background:${priColor[t.pri]}"></div>
+      <span class="ph-del" onclick="event.stopPropagation();delTask(${t.id})">✕</span>
+    </div>`).join('');
+}
+
+function updateStats(){
+  const done=tasks.filter(t=>t.done).length, total=tasks.length;
+  document.getElementById('sDone').textContent=done;
+  document.getElementById('sTotal').textContent=total;
+  document.getElementById('sBar').style.width=(total?done/total*100:0)+'%';
+}
+renderTasks();
+
+/* TIMER */
+const CIRC=2*Math.PI*55; // r=55
+let totSecs=25*60, remSecs=25*60, running=false, iv=null;
+let sessions=0, focusSecs=0, mode='Focus';
+
+document.getElementById('tCircle').style.strokeDasharray=CIRC;
+
+function applyCustom(){
+  if(running){alert('Pause first.');return;}
+  let v=parseInt(document.getElementById('cMin').value)||25;
+  v=Math.max(1,Math.min(120,v));
+  document.getElementById('cMin').value=v;
+  totSecs=v*60; remSecs=totSecs;
+  updDisp(); updCircle();
+}
+
+function setMode(el,mins,label){
+  document.querySelectorAll('.mbtn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  if(running)resetTimer();
+  totSecs=mins*60; remSecs=totSecs; mode=label;
+  document.getElementById('tLbl').textContent=label;
+  document.getElementById('cMin').value=mins;
+  const col=label==='Focus'?'var(--accent)':label==='Short Break'?'var(--accent3)':'#a855f7';
+  document.getElementById('tCircle').style.stroke=col;
+  updDisp(); updCircle();
+}
+
+function toggleTimer(){running?pause():start();}
+
+function start(){
+  running=true; setBtns('pause');
+  iv=setInterval(()=>{
+    if(remSecs<=0){
+      clearInterval(iv);running=false;setBtns('start');
+      if(mode==='Focus'){sessions++;updPomo();updSessStats();}
+      return;
+    }
+    remSecs--;
+    if(mode==='Focus')focusSecs++;
+    updDisp();updCircle();updSessStats();
+  },1000);
+}
+function pause(){clearInterval(iv);running=false;setBtns('resume');}
+function resetTimer(){
+  clearInterval(iv);running=false;remSecs=totSecs;
+  setBtns('start');updDisp();updCircle();
+}
+
+function setBtns(state){
+  const b=document.getElementById('tBtn'),t=document.getElementById('topBtn');
+  if(state==='pause'){
+    b.textContent='Pause';b.classList.add('paused');
+    t.textContent='Pause';t.className='tb-btn tb-pause';
+  } else if(state==='resume'){
+    b.textContent='Resume';b.classList.add('paused');
+    t.textContent='Resume';t.className='tb-btn tb-start';
+  } else {
+    b.textContent='Start';b.classList.remove('paused');
+    t.textContent='Start';t.className='tb-btn tb-start';
+  }
+}
+
+function updDisp(){
+  const s=String(Math.floor(remSecs/60)).padStart(2,'0')+':'+String(remSecs%60).padStart(2,'0');
+  document.getElementById('tDisp').textContent=s;
+  document.getElementById('topTimer').textContent=s;
+}
+function updCircle(){
+  document.getElementById('tCircle').style.strokeDashoffset=CIRC*(1-remSecs/totSecs);
+}
+function updSessStats(){
+  document.getElementById('sSess').textContent=sessions;
+  const m=Math.floor(focusSecs/60);
+  document.getElementById('sTime').textContent=m+'m';
+  document.getElementById('sessBar').style.width=Math.min(sessions/8*100,100)+'%';
+  document.getElementById('timeBar').style.width=Math.min(m/120*100,100)+'%';
+}
+function updPomo(){
+  const n=sessions%4;
+  for(let i=0;i<4;i++)document.getElementById('pd'+i).classList.toggle('on',i<n||(n===0&&sessions>0));
+}
+
+updCircle();
+
+/* NOTES */
+document.getElementById('notesTA').addEventListener('input',function(){
+  document.getElementById('notesCt').textContent=this.value.length+' / 500';
+});
+</script>
+</body>
+</html>
